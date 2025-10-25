@@ -26,6 +26,8 @@ export default function Transaction() {
   const [type, setType] = useState<"livraison" | "paiement">("livraison");
   const [brioches, setBrioches] = useState("");
   const [galettes, setGalettes] = useState("");
+  const [briochesRemplacees, setBriochesRemplacees] = useState("");
+  const [galettesRemplacees, setGalettesRemplacees] = useState("");
   const [montant, setMontant] = useState("");
   const [debtInfo, setDebtInfo] = useState<DebtInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -110,6 +112,8 @@ export default function Transaction() {
         type,
         brioches_livrees: type === "livraison" ? parseInt(brioches || "0") : 0,
         galettes_livrees: type === "livraison" ? parseInt(galettes || "0") : 0,
+        brioches_remplacees: type === "livraison" ? parseInt(briochesRemplacees || "0") : 0,
+        galettes_remplacees: type === "livraison" ? parseInt(galettesRemplacees || "0") : 0,
         montant_paye: type === "paiement" ? parseFloat(montant || "0") : 0,
         created_by: user?.id,
       });
@@ -124,6 +128,8 @@ export default function Transaction() {
       // Reset form
       setBrioches("");
       setGalettes("");
+      setBriochesRemplacees("");
+      setGalettesRemplacees("");
       setMontant("");
       if (selectedClient) {
         fetchDebtInfo(selectedClient);
@@ -212,7 +218,7 @@ export default function Transaction() {
               {type === "livraison" && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="brioches">Brioches (400 Ar/unité)</Label>
+                    <Label htmlFor="brioches">Brioches livrées (400 Ar/unité)</Label>
                     <Input
                       id="brioches"
                       type="number"
@@ -223,13 +229,35 @@ export default function Transaction() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="galettes">Galettes (250 Ar/unité)</Label>
+                    <Label htmlFor="galettes">Galettes livrées (250 Ar/unité)</Label>
                     <Input
                       id="galettes"
                       type="number"
                       min="0"
                       value={galettes}
                       onChange={(e) => setGalettes(e.target.value)}
+                      placeholder="Quantité"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="briochesRemplacees">Brioches remplacées (gratuit)</Label>
+                    <Input
+                      id="briochesRemplacees"
+                      type="number"
+                      min="0"
+                      value={briochesRemplacees}
+                      onChange={(e) => setBriochesRemplacees(e.target.value)}
+                      placeholder="Quantité"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="galettesRemplacees">Galettes remplacées (gratuit)</Label>
+                    <Input
+                      id="galettesRemplacees"
+                      type="number"
+                      min="0"
+                      value={galettesRemplacees}
+                      onChange={(e) => setGalettesRemplacees(e.target.value)}
                       placeholder="Quantité"
                     />
                   </div>

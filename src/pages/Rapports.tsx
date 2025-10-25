@@ -16,6 +16,8 @@ interface Transaction {
   type: "livraison" | "paiement";
   brioches_livrees: number;
   galettes_livrees: number;
+  brioches_remplacees: number;
+  galettes_remplacees: number;
   montant_paye: number;
 }
 
@@ -162,15 +164,29 @@ export default function Rapports() {
                   </p>
 
                   {transaction.type === "livraison" ? (
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">Brioches</p>
-                        <p className="font-semibold">{transaction.brioches_livrees}</p>
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-muted-foreground">Brioches livrées</p>
+                          <p className="font-semibold">{transaction.brioches_livrees}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Galettes livrées</p>
+                          <p className="font-semibold">{transaction.galettes_livrees}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-muted-foreground">Galettes</p>
-                        <p className="font-semibold">{transaction.galettes_livrees}</p>
-                      </div>
+                      {(transaction.brioches_remplacees > 0 || transaction.galettes_remplacees > 0) && (
+                        <div className="grid grid-cols-2 gap-4 text-sm pt-2 border-t">
+                          <div>
+                            <p className="text-muted-foreground">Brioches remplacées</p>
+                            <p className="font-semibold text-warning">{transaction.brioches_remplacees}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Galettes remplacées</p>
+                            <p className="font-semibold text-warning">{transaction.galettes_remplacees}</p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div>
