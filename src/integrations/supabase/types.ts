@@ -38,33 +38,39 @@ export type Database = {
       transactions: {
         Row: {
           brioches_livrees: number
+          brioches_remplacees: number
           client_id: string
           created_at: string
           created_by: string | null
           date: string
           galettes_livrees: number
+          galettes_remplacees: number
           id: string
           montant_paye: number
           type: Database["public"]["Enums"]["transaction_type"]
         }
         Insert: {
           brioches_livrees?: number
+          brioches_remplacees?: number
           client_id: string
           created_at?: string
           created_by?: string | null
           date?: string
           galettes_livrees?: number
+          galettes_remplacees?: number
           id?: string
           montant_paye?: number
           type: Database["public"]["Enums"]["transaction_type"]
         }
         Update: {
           brioches_livrees?: number
+          brioches_remplacees?: number
           client_id?: string
           created_at?: string
           created_by?: string | null
           date?: string
           galettes_livrees?: number
+          galettes_remplacees?: number
           id?: string
           montant_paye?: number
           type?: Database["public"]["Enums"]["transaction_type"]
@@ -110,7 +116,9 @@ export type Database = {
           dette_monetaire: number
           statut_dette: string
           total_brioches_livrees: number
+          total_brioches_remplacees: number
           total_galettes_livrees: number
+          total_galettes_remplacees: number
           total_paye: number
         }[]
       }
