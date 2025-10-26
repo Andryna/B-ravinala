@@ -30,8 +30,10 @@ export default function Layout({ children, userRole }: LayoutProps) {
 
   const navItems = [
     { path: "/", icon: Home, label: "Accueil", roles: ["livreur", "gerant"] },
-    { path: "/transaction", icon: Plus, label: "Transaction", roles: ["livreur", "gerant"] },
     { path: "/clients", icon: Users, label: "Clients", roles: ["gerant"] },
+    { path: "/transaction", icon: Plus, label: "Transaction", roles: ["livreur", "gerant"] },
+    { path: "/livraisons", icon: Plus, label: "Livraisons", roles: ["livreur", "gerant"] },
+
     { path: "/rapports", icon: FileText, label: "Rapports", roles: ["gerant"] },
   ];
 
@@ -48,8 +50,8 @@ export default function Layout({ children, userRole }: LayoutProps) {
               <span className="text-lg font-bold text-primary-foreground">B</span>
             </div>
             <div>
-              <h1 className="text-lg font-bold text-foreground">Boulangerie</h1>
-              <p className="text-xs text-muted-foreground">Gestion des crédits</p>
+              <h1 className="text-lg font-bold text-foreground">Boulangerie Ravinala</h1>
+              <p className="text-xs text-muted-foreground">Gestion des pains</p>
             </div>
           </div>
           <Button variant="ghost" size="icon" onClick={handleLogout}>

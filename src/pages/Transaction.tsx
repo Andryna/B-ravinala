@@ -1,13 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { AlertCircle } from "lucide-react";
 import Layout from "@/components/Layout";
 
 interface Client {
@@ -15,280 +20,350 @@ interface Client {
   nom: string;
 }
 
-interface DebtInfo {
-  dette_monetaire: number;
-  statut_dette: string;
+interface Transaction {
+  id: string;
+  date: string;
+  brioches_livrees: number;
+  galettes_livrees: number;
+  brioches_remplacees: number;
+  galettes_remplacees: number;
+  reste_brioches: number;
+  reste_galettes: number;
+  brioches_payees: number;
+  galettes_payees: number;
+  type: "livraison" | "paiement";
+  client: { nom: string };
 }
 
-export default function Transaction() {
+export default function Payments() {
   const [clients, setClients] = useState<Client[]>([]);
-  const [selectedClient, setSelectedClient] = useState<string>("");
-  const [type, setType] = useState<"livraison" | "paiement">("livraison");
-  const [brioches, setBrioches] = useState("");
-  const [galettes, setGalettes] = useState("");
-  const [briochesRemplacees, setBriochesRemplacees] = useState("");
-  const [galettesRemplacees, setGalettesRemplacees] = useState("");
-  const [montant, setMontant] = useState("");
-  const [debtInfo, setDebtInfo] = useState<DebtInfo | null>(null);
+  const [selectedClient, setSelectedClient] = useState<string>("all");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [payBrioches, setPayBrioches] = useState<number>(0);
+  const [payGalettes, setPayGalettes] = useState<number>(0);
   const [loading, setLoading] = useState(false);
-  const [userRole, setUserRole] = useState<"livreur" | "gerant" | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
     fetchClients();
-    fetchUserRole();
   }, []);
 
   useEffect(() => {
-    if (selectedClient) {
-      fetchDebtInfo(selectedClient);
-    }
+    if (selectedClient) fetchTransactions();
   }, [selectedClient]);
-
-  const fetchUserRole = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const { data } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .single();
-
-    if (data) {
-      setUserRole(data.role as "livreur" | "gerant");
-    }
-  };
 
   const fetchClients = async () => {
     const { data, error } = await supabase
       .from("clients")
       .select("id, nom")
       .order("nom");
-
     if (error) {
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Impossible de charger les clients",
+        description: "Impossible de charger les clients"
       });
-    } else {
-      setClients(data || []);
-    }
+    } else setClients(data || []);
   };
 
-  const fetchDebtInfo = async (clientId: string) => {
-    const { data, error } = await supabase.rpc("calculate_client_debt", {
-      client_uuid: clientId,
-    });
+  const fetchTransactions = async () => {
+    let query = supabase
+      .from("transactions")
+      .select("*, client:clients(nom)")
+      .order("date", { ascending: false }); // du plus récent au plus ancien
 
+    if (selectedClient !== "all") query = query.eq("client_id", selectedClient);
+    const { data, error } = await query;
     if (error) {
-      console.error("Error fetching debt info:", error);
-    } else if (data && data.length > 0) {
-      setDebtInfo({
-        dette_monetaire: Number(data[0].dette_monetaire),
-        statut_dette: data[0].statut_dette,
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de charger les transactions"
       });
-    }
+    } else setTransactions(data || []);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const calculateTotalPay = () => {
+    const briochePrice = 400;
+    const galettePrice = 250;
+    return payBrioches * briochePrice + payGalettes * galettePrice;
+  };
+
+  const handlePayment = async () => {
+    if (
+      !selectedClient ||
+      selectedClient === "all" ||
+      (payBrioches === 0 && payGalettes === 0)
+    ) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description:
+          "Veuillez sélectionner un client et indiquer au moins une quantité à payer."
+      });
+      return;
+    }
+
     setLoading(true);
-
     try {
-      if (!selectedClient) {
-        throw new Error("Veuillez sélectionner un client");
+      let remainingBrioches = payBrioches;
+      let remainingGalettes = payGalettes;
+
+      // 🔹 On traite du plus ancien au plus récent
+      const orderedTx = [...transactions].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+
+      for (let tx of orderedTx) {
+        const nonPayBrioches =
+          tx.brioches_livrees +
+          tx.brioches_remplacees +
+          tx.reste_brioches -
+          (tx.brioches_payees || 0);
+        const nonPayGalettes =
+          tx.galettes_livrees +
+          tx.galettes_remplacees +
+          tx.reste_galettes -
+          (tx.galettes_payees || 0);
+
+        const payNowB = Math.min(nonPayBrioches, remainingBrioches);
+        const payNowG = Math.min(nonPayGalettes, remainingGalettes);
+
+        if (payNowB > 0 || payNowG > 0) {
+          await supabase
+            .from("transactions")
+            .update({
+              brioches_payees: (tx.brioches_payees || 0) + payNowB,
+              galettes_payees: (tx.galettes_payees || 0) + payNowG
+            })
+            .eq("id", tx.id);
+        }
+
+        remainingBrioches -= payNowB;
+        remainingGalettes -= payNowG;
+
+        if (remainingBrioches <= 0 && remainingGalettes <= 0) break;
       }
 
-      if (debtInfo && debtInfo.statut_dette === "ALERTE MAX" && type === "livraison") {
-        throw new Error("Dette maximale atteinte ! Aucune nouvelle livraison autorisée.");
-      }
-
-      const { data: { user } } = await supabase.auth.getUser();
-
-      const { error } = await supabase.from("transactions").insert({
+      await supabase.from("payments").insert({
         client_id: selectedClient,
-        type,
-        brioches_livrees: type === "livraison" ? parseInt(brioches || "0") : 0,
-        galettes_livrees: type === "livraison" ? parseInt(galettes || "0") : 0,
-        brioches_remplacees: type === "livraison" ? parseInt(briochesRemplacees || "0") : 0,
-        galettes_remplacees: type === "livraison" ? parseInt(galettesRemplacees || "0") : 0,
-        montant_paye: type === "paiement" ? parseFloat(montant || "0") : 0,
-        created_by: user?.id,
+        brioche_payee: payBrioches,
+        galette_payee: payGalettes,
+        montant: calculateTotalPay()
       });
-
-      if (error) throw error;
 
       toast({
-        title: "Transaction enregistrée",
-        description: "La transaction a été enregistrée avec succès",
+        title: "Paiement enregistré",
+        description: `Montant: ${calculateTotalPay()} Ar`
       });
-
-      // Reset form
-      setBrioches("");
-      setGalettes("");
-      setBriochesRemplacees("");
-      setGalettesRemplacees("");
-      setMontant("");
-      if (selectedClient) {
-        fetchDebtInfo(selectedClient);
-      }
-    } catch (error) {
+      setPayBrioches(0);
+      setPayGalettes(0);
+      fetchTransactions();
+    } catch (err) {
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: error instanceof Error ? error.message : "Impossible d'enregistrer la transaction",
+        description:
+          err instanceof Error ? err.message : "Erreur lors du paiement"
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const getStatusBadge = (statut: string) => {
-    if (statut === "ALERTE MAX") {
-      return <Badge className="bg-alert text-alert-foreground">ALERTE MAX</Badge>;
-    } else if (statut === "DUE") {
-      return <Badge className="bg-warning text-warning-foreground">DUE</Badge>;
-    } else {
-      return <Badge className="bg-success text-success-foreground">OK</Badge>;
+  const getNonPay = (tx: Transaction) => ({
+    brioche:
+      tx.brioches_livrees +
+      tx.brioches_remplacees +
+      tx.reste_brioches -
+      (tx.brioches_payees || 0),
+    galette:
+      tx.galettes_livrees +
+      tx.galettes_remplacees +
+      tx.reste_galettes -
+      (tx.galettes_payees || 0)
+  });
+
+  // 🔹 Récapitulatif global
+  const totals = useMemo(() => {
+    const briochePrice = 400;
+    const galettePrice = 250;
+
+    let totalVendableB = 0;
+    let totalVendableG = 0;
+    let totalPayeeB = 0;
+    let totalPayeeG = 0;
+    let totalNonPayB = 0;
+    let totalNonPayG = 0;
+
+    for (const tx of transactions) {
+      const vendableB =
+        tx.brioches_livrees + tx.brioches_remplacees + tx.reste_brioches;
+      const vendableG =
+        tx.galettes_livrees + tx.galettes_remplacees + tx.reste_galettes;
+      const payeeB = tx.brioches_payees || 0;
+      const payeeG = tx.galettes_payees || 0;
+      const nonPay = getNonPay(tx);
+
+      totalVendableB += vendableB;
+      totalVendableG += vendableG;
+      totalPayeeB += payeeB;
+      totalPayeeG += payeeG;
+      totalNonPayB += nonPay.brioche;
+      totalNonPayG += nonPay.galette;
     }
-  };
+
+    return {
+      vendable: { brioche: totalVendableB, galette: totalVendableG },
+      payee: { brioche: totalPayeeB, galette: totalPayeeG },
+      nonPay: { brioche: totalNonPayB, galette: totalNonPayG },
+      montantNonPay:
+        totalNonPayB * briochePrice + totalNonPayG * galettePrice
+    };
+  }, [transactions]);
 
   return (
-    <Layout userRole={userRole}>
-      <div className="max-w-2xl mx-auto space-y-6">
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Nouvelle Transaction</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="client">Client</Label>
-                <Select value={selectedClient} onValueChange={setSelectedClient}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner un client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((client) => (
-                      <SelectItem key={client.id} value={client.id}>
-                        {client.nom}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+    <Layout userRole="gerant">
+      <div className="max-w-3xl mx-auto space-y-6 pb-20">
+        <h1 className="text-2xl font-bold">Paiements</h1>
 
-              {debtInfo && (
-                <Card className="border-2">
-                  <CardContent className="pt-6">
-                    <div className="flex items-center justify-between">
+        {/* 🔹 Récapitulatif global */}
+        <Card className="p-4">
+          <h2 className="font-semibold mb-2">Résumé global</h2>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              {/* <p>🟤 Brioches vendables : {totals.vendable.brioche}</p> */}
+              <p>🟢 Payées : {totals.payee.brioche}</p>
+              <p>🔴 Non payées : {totals.nonPay.brioche}</p>
+            </div>
+            <div>
+              {/* <p>🟤 Galettes vendables : {totals.vendable.galette}</p> */}
+              <p>🟢 Payées : {totals.payee.galette}</p>
+              <p>🔴 Non payées : {totals.nonPay.galette}</p>
+            </div>
+          </div>
+          <p className="font-bold mt-2">
+            Montant non payé : {totals.montantNonPay.toLocaleString()} Ar
+          </p>
+        </Card>
+
+        {/* 🔹 Filtres */}
+        <div className="space-y-4">
+          <Label>Client</Label>
+          <Select value={selectedClient} onValueChange={setSelectedClient}>
+            <SelectTrigger>
+              <SelectValue placeholder="Sélectionner un client" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les clients</SelectItem>
+              {clients.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.nom}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Brioches à payer</Label>
+              <Input
+                type="number"
+                min={0}
+                value={payBrioches}
+                onChange={(e) => setPayBrioches(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <Label>Galettes à payer</Label>
+              <Input
+                type="number"
+                min={0}
+                value={payGalettes}
+                onChange={(e) => setPayGalettes(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <Button onClick={handlePayment} disabled={loading} className="w-full">
+            {loading ? "Enregistrement..." : `Payer ${calculateTotalPay()} Ar`}
+          </Button>
+        </div>
+
+        {/* 🔹 Liste des transactions */}
+        <div className="space-y-4">
+          {transactions.map((tx) => {
+            const nonPay = getNonPay(tx);
+            const vendable =
+              tx.brioches_livrees +
+              tx.brioches_remplacees +
+              tx.reste_brioches;
+
+            return (
+              <Card key={tx.id}>
+                <CardContent>
+                  <div className="flex justify-between items-center">
+                    <p className="font-semibold">{tx.client.nom}</p>
+                    <Badge>
+                      {tx.type === "livraison" ? "Livraison" : "Paiement"}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(tx.date).toLocaleString()}
+                  </p>
+                  {tx.type === "livraison" && (
+                    <div className="grid grid-cols-3 gap-4 pt-2">
                       <div>
-                        <p className="text-sm text-muted-foreground">Dette actuelle</p>
-                        <p className="text-3xl font-bold">{debtInfo.dette_monetaire.toLocaleString()} Ar</p>
-                      </div>
-                      {getStatusBadge(debtInfo.statut_dette)}
-                    </div>
-                    {debtInfo.statut_dette === "ALERTE MAX" && (
-                      <div className="mt-4 flex items-start gap-2 rounded-lg bg-alert/10 p-3">
-                        <AlertCircle className="h-5 w-5 text-alert mt-0.5" />
-                        <p className="text-sm text-alert">
-                          Dette maximale atteinte ! Aucune nouvelle livraison ne peut être enregistrée.
+                        <p>Brioches livrées</p>
+                        <p>{tx.brioches_livrees}</p>
+                        <p className="text-sm text-warning">
+                          Non payées: {nonPay.brioche}
+                        </p>
+                        <p className="text-sm text-green-600">
+                          Payées: {tx.brioches_payees}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          Vendables: {vendable}
                         </p>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="type">Type de transaction</Label>
-                <Select value={type} onValueChange={(value) => setType(value as "livraison" | "paiement")}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="livraison">Livraison</SelectItem>
-                    <SelectItem value="paiement">Paiement</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {type === "livraison" && (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="brioches">Brioches livrées (400 Ar/unité)</Label>
-                    <Input
-                      id="brioches"
-                      type="number"
-                      min="0"
-                      value={brioches}
-                      onChange={(e) => setBrioches(e.target.value)}
-                      placeholder="Quantité"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="galettes">Galettes livrées (250 Ar/unité)</Label>
-                    <Input
-                      id="galettes"
-                      type="number"
-                      min="0"
-                      value={galettes}
-                      onChange={(e) => setGalettes(e.target.value)}
-                      placeholder="Quantité"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="briochesRemplacees">Brioches remplacées (gratuit)</Label>
-                    <Input
-                      id="briochesRemplacees"
-                      type="number"
-                      min="0"
-                      value={briochesRemplacees}
-                      onChange={(e) => setBriochesRemplacees(e.target.value)}
-                      placeholder="Quantité"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="galettesRemplacees">Galettes remplacées (gratuit)</Label>
-                    <Input
-                      id="galettesRemplacees"
-                      type="number"
-                      min="0"
-                      value={galettesRemplacees}
-                      onChange={(e) => setGalettesRemplacees(e.target.value)}
-                      placeholder="Quantité"
-                    />
-                  </div>
-                </>
-              )}
-
-              {type === "paiement" && (
-                <div className="space-y-2">
-                  <Label htmlFor="montant">Montant (Ar)</Label>
-                  <Input
-                    id="montant"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={montant}
-                    onChange={(e) => setMontant(e.target.value)}
-                    placeholder="Montant payé"
-                  />
-                </div>
-              )}
-
-              <Button 
-                type="submit" 
-                className="w-full" 
-                disabled={loading || (debtInfo?.statut_dette === "ALERTE MAX" && type === "livraison")}
-              >
-                {loading ? "Enregistrement..." : "Enregistrer"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+                      <div>
+                        <p>Galettes livrées</p>
+                        <p>{tx.galettes_livrees}</p>
+                        <p className="text-sm text-warning">
+                          Non payées: {nonPay.galette}
+                        </p>
+                        <p className="text-sm text-green-600">
+                          Payées: {tx.galettes_payees}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          Vendables:{" "}
+                          {tx.galettes_livrees +
+                            tx.galettes_remplacees +
+                            tx.reste_galettes}
+                        </p>
+                      </div>
+                      <div>
+                        <p>Remplacées</p>
+                        <p>B: {tx.brioches_remplacees}</p>
+                        <p>G: {tx.galettes_remplacees}</p>
+                        <p>
+                          Restes: {tx.reste_brioches}/{tx.reste_galettes}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {tx.type === "paiement" && (
+                    <p className="text-green-600 font-bold">
+                      {tx.brioches_payees * 400 +
+                        tx.galettes_payees * 250}{" "}
+                      Ar payé
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </div>
     </Layout>
   );

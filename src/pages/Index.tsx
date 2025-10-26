@@ -1,16 +1,93 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Package, Receipt, Users, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Package, Receipt, Users, TrendingUp, Home, Plus, FileText, LogOut } from "lucide-react";
 
+// Interface pour les stats
 interface Stats {
   totalClients: number;
   totalTransactions: number;
   clientsEnAlerte: number;
 }
 
+// Layout interne avec footer
+function Layout({ children, userRole }: { children: React.ReactNode; userRole?: "livreur" | "gerant" | null }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      alert("Impossible de se déconnecter");
+    } else {
+      navigate("/auth");
+    }
+  };
+
+  const navItems = [
+    { path: "/", icon: Home, label: "Accueil", roles: ["livreur", "gerant"] },
+    { path: "/clients", icon: Users, label: "Clients", roles: ["gerant"] },
+    { path: "/transaction", icon: Plus, label: "Transaction", roles: ["livreur", "gerant"] },
+    { path: "/livraisons", icon: FileText, label: "Livraisons", roles: ["livreur", "gerant"] },
+    { path: "/rapports", icon: FileText, label: "Rapports", roles: ["gerant"] },
+  ];
+
+  const filteredNavItems = navItems.filter(
+    (item) => !item.roles || (userRole && item.roles.includes(userRole))
+  );
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-50 w-full border-b bg-card shadow-sm">
+        <div className="container flex h-16 items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
+              <span className="text-lg font-bold text-primary-foreground">B</span>
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-foreground">Boulangerie Ravinala</h1>
+              <p className="text-xs text-muted-foreground">Gestion des pains</p>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" onClick={handleLogout}>
+            <LogOut className="h-5 w-5" />
+          </Button>
+        </div>
+      </header>
+
+      {/* Main content */}
+      <main className="flex-1 container px-4 py-6">{children}</main>
+
+      {/* Footer / navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card shadow-lg">
+        <div className="container flex justify-around px-4 py-2">
+          {filteredNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            return (
+              <Link key={item.path} to={item.path}>
+                <Button
+                  variant="ghost"
+                  className={`flex flex-col items-center gap-1 h-auto py-2 px-4 ${
+                    isActive ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="text-xs">{item.label}</span>
+                </Button>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+// Composant Index
 export default function Index() {
   const [userRole, setUserRole] = useState<"livreur" | "gerant" | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -22,7 +99,7 @@ export default function Index() {
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    
+
     if (!session) {
       navigate("/auth");
       return;
@@ -71,19 +148,23 @@ export default function Index() {
   };
 
   return (
-    <Layout userRole={userRole}>
-      <div className="space-y-6 pb-20">
+    <Layout userRole="gerant">
+      <div className="space-y-6 pb-28">
+        {/* Titre */}
         <div>
           <h1 className="text-3xl font-bold">Tableau de Bord</h1>
           <p className="text-muted-foreground">
-            {userRole === "gerant" ? "Vue d'ensemble de votre boulangerie" : "Bienvenue"}
+            {userRole === "gerant"
+              ? "Vue d'ensemble de votre boulangerie"
+              : "Bienvenue"}
           </p>
         </div>
 
+        {/* Statistiques */}
         {userRole === "gerant" && stats && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card className="shadow">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
@@ -93,7 +174,7 @@ export default function Index() {
             </Card>
 
             <Card className="shadow">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Total Transactions</CardTitle>
                 <Receipt className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
@@ -103,7 +184,7 @@ export default function Index() {
             </Card>
 
             <Card className="shadow">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Clients en Alerte</CardTitle>
                 <TrendingUp className="h-4 w-4 text-alert" />
               </CardHeader>
@@ -114,6 +195,7 @@ export default function Index() {
           </div>
         )}
 
+        {/* Accès rapide */}
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle>Accès rapide</CardTitle>
