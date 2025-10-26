@@ -155,8 +155,8 @@ export default function Index() {
           <h1 className="text-3xl font-bold">Tableau de Bord</h1>
           <p className="text-muted-foreground">
             {userRole === "gerant"
-              ? "Vue d'ensemble de votre boulangerie"
-              : "Bienvenue"}
+              ? "Fijerena ny ankapoben'ny tsena"
+              : "Tonga soa"}
           </p>
         </div>
 
@@ -165,7 +165,7 @@ export default function Index() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card className="shadow">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
+                <CardTitle className="text-sm font-medium">Ny Clients rehetra</CardTitle>
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -175,7 +175,7 @@ export default function Index() {
 
             <Card className="shadow">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Total Transactions</CardTitle>
+                <CardTitle className="text-sm font-medium">Total Livraison</CardTitle>
                 <Receipt className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -185,7 +185,7 @@ export default function Index() {
 
             <Card className="shadow">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Clients en Alerte</CardTitle>
+                <CardTitle className="text-sm font-medium">Clients tsy mpandoa vola</CardTitle>
                 <TrendingUp className="h-4 w-4 text-alert" />
               </CardHeader>
               <CardContent>
@@ -207,8 +207,8 @@ export default function Index() {
             >
               <Package className="h-8 w-8 text-primary" />
               <div className="text-left">
-                <p className="font-semibold">Nouvelle Transaction</p>
-                <p className="text-sm text-muted-foreground">Enregistrer une livraison ou un paiement</p>
+                <p className="font-semibold">Handray Vola</p>
+                <p className="text-sm text-muted-foreground">Hampiditra ny vola voaray avy amin'ny Client</p>
               </div>
             </button>
 
@@ -220,8 +220,8 @@ export default function Index() {
                 >
                   <Users className="h-8 w-8 text-primary" />
                   <div className="text-left">
-                    <p className="font-semibold">Fiche Clients</p>
-                    <p className="text-sm text-muted-foreground">Consulter les dettes de vos clients</p>
+                    <p className="font-semibold">Ireo Clients</p>
+                    <p className="text-sm text-muted-foreground">hijery ny vola mbola any amin'ny clients sy ny mombamomba azy</p>
                   </div>
                 </button>
 
@@ -231,8 +231,8 @@ export default function Index() {
                 >
                   <Receipt className="h-8 w-8 text-primary" />
                   <div className="text-left">
-                    <p className="font-semibold">Rapports</p>
-                    <p className="text-sm text-muted-foreground">Consulter l'historique des transactions</p>
+                    <p className="font-semibold">Atsipiriany</p>
+                    <p className="text-sm text-muted-foreground">Hijery ny atsipirian'ny fivoaran'ny livraison sy ny  tsena</p>
                   </div>
                 </button>
               </>

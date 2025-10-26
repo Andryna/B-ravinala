@@ -9,7 +9,7 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -57,30 +57,33 @@ export default function Payments() {
       .from("clients")
       .select("id, nom")
       .order("nom");
-    if (error) {
+
+    if (error)
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Impossible de charger les clients"
+        description: "Impossible de charger les clients",
       });
-    } else setClients(data || []);
+    else setClients(data || []);
   };
 
   const fetchTransactions = async () => {
     let query = supabase
       .from("transactions")
       .select("*, client:clients(nom)")
-      .order("date", { ascending: false }); // du plus récent au plus ancien
+      .order("date", { ascending: false });
 
     if (selectedClient !== "all") query = query.eq("client_id", selectedClient);
+
     const { data, error } = await query;
-    if (error) {
+
+    if (error)
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Impossible de charger les transactions"
+        description: "Impossible de charger les transactions",
       });
-    } else setTransactions(data || []);
+    else setTransactions(data || []);
   };
 
   const calculateTotalPay = () => {
@@ -89,6 +92,10 @@ export default function Payments() {
     return payBrioches * briochePrice + payGalettes * galettePrice;
   };
 
+  /**
+   * 🔹 Nouveau calcul logique
+   * - Les remplacés sont exclus du vendable ET du non payé
+   */
   const handlePayment = async () => {
     if (
       !selectedClient ||
@@ -99,7 +106,7 @@ export default function Payments() {
         variant: "destructive",
         title: "Erreur",
         description:
-          "Veuillez sélectionner un client et indiquer au moins une quantité à payer."
+          "Veuillez sélectionner un client et indiquer au moins une quantité à payer.",
       });
       return;
     }
@@ -109,22 +116,24 @@ export default function Payments() {
       let remainingBrioches = payBrioches;
       let remainingGalettes = payGalettes;
 
-      // 🔹 On traite du plus ancien au plus récent
-      const orderedTx = [...transactions].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-      );
+      const orderedTx = [...transactions]
+        .filter((t) => t.type === "livraison")
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
       for (let tx of orderedTx) {
-        const nonPayBrioches =
-          tx.brioches_livrees +
-          tx.brioches_remplacees +
-          tx.reste_brioches -
-          (tx.brioches_payees || 0);
-        const nonPayGalettes =
-          tx.galettes_livrees +
-          tx.galettes_remplacees +
-          tx.reste_galettes -
-          (tx.galettes_payees || 0);
+        // ❗ Les remplacés sont exclus des non payés
+        const nonPayBrioches = Math.max(
+          (tx.brioches_livrees || 0) -
+            (tx.brioches_payees || 0) -
+            (tx.brioches_remplacees || 0),
+          0
+        );
+        const nonPayGalettes = Math.max(
+          (tx.galettes_livrees || 0) -
+            (tx.galettes_payees || 0) -
+            (tx.galettes_remplacees || 0),
+          0
+        );
 
         const payNowB = Math.min(nonPayBrioches, remainingBrioches);
         const payNowG = Math.min(nonPayGalettes, remainingGalettes);
@@ -134,7 +143,7 @@ export default function Payments() {
             .from("transactions")
             .update({
               brioches_payees: (tx.brioches_payees || 0) + payNowB,
-              galettes_payees: (tx.galettes_payees || 0) + payNowG
+              galettes_payees: (tx.galettes_payees || 0) + payNowG,
             })
             .eq("id", tx.id);
         }
@@ -149,13 +158,14 @@ export default function Payments() {
         client_id: selectedClient,
         brioche_payee: payBrioches,
         galette_payee: payGalettes,
-        montant: calculateTotalPay()
+        montant: calculateTotalPay(),
       });
 
       toast({
         title: "Paiement enregistré",
-        description: `Montant: ${calculateTotalPay()} Ar`
+        description: `Montant: ${calculateTotalPay()} Ar`,
       });
+
       setPayBrioches(0);
       setPayGalettes(0);
       fetchTransactions();
@@ -164,27 +174,31 @@ export default function Payments() {
         variant: "destructive",
         title: "Erreur",
         description:
-          err instanceof Error ? err.message : "Erreur lors du paiement"
+          err instanceof Error ? err.message : "Erreur lors du paiement",
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // 🔹 Non payé (exclut les remplacés)
   const getNonPay = (tx: Transaction) => ({
-    brioche:
-      tx.brioches_livrees +
-      tx.brioches_remplacees +
-      tx.reste_brioches -
-      (tx.brioches_payees || 0),
-    galette:
-      tx.galettes_livrees +
-      tx.galettes_remplacees +
-      tx.reste_galettes -
-      (tx.galettes_payees || 0)
+    brioche: Math.max(
+      (tx.brioches_livrees || 0) -
+      // (tx.reste_brioches || 0) -
+        (tx.brioches_payees || 0) -
+        (tx.brioches_remplacees || 0),
+      0
+    ),
+    galette: Math.max(
+      (tx.galettes_livrees || 0) -
+        (tx.galettes_payees || 0) -
+        (tx.galettes_remplacees || 0),
+      0
+    ),
   });
 
-  // 🔹 Récapitulatif global
+  // 🔹 Totaux globaux corrigés
   const totals = useMemo(() => {
     const briochePrice = 400;
     const galettePrice = 250;
@@ -195,12 +209,19 @@ export default function Payments() {
     let totalPayeeG = 0;
     let totalNonPayB = 0;
     let totalNonPayG = 0;
+    let totalRemplaceB = 0;
+    let totalRemplaceG = 0;
 
-    for (const tx of transactions) {
+    for (const tx of transactions.filter((t) => t.type === "livraison")) {
       const vendableB =
-        tx.brioches_livrees + tx.brioches_remplacees + tx.reste_brioches;
+        (tx.reste_brioches || 0) +
+        (tx.brioches_livrees || 0) -
+        (tx.brioches_remplacees || 0);
       const vendableG =
-        tx.galettes_livrees + tx.galettes_remplacees + tx.reste_galettes;
+        (tx.reste_galettes || 0) +
+        (tx.galettes_livrees || 0) -
+        (tx.galettes_remplacees || 0);
+
       const payeeB = tx.brioches_payees || 0;
       const payeeG = tx.galettes_payees || 0;
       const nonPay = getNonPay(tx);
@@ -211,14 +232,17 @@ export default function Payments() {
       totalPayeeG += payeeG;
       totalNonPayB += nonPay.brioche;
       totalNonPayG += nonPay.galette;
+      totalRemplaceB += tx.brioches_remplacees || 0;
+      totalRemplaceG += tx.galettes_remplacees || 0;
     }
 
     return {
       vendable: { brioche: totalVendableB, galette: totalVendableG },
       payee: { brioche: totalPayeeB, galette: totalPayeeG },
       nonPay: { brioche: totalNonPayB, galette: totalNonPayG },
+      remplace: { brioche: totalRemplaceB, galette: totalRemplaceG },
       montantNonPay:
-        totalNonPayB * briochePrice + totalNonPayG * galettePrice
+        totalNonPayB * briochePrice + totalNonPayG * galettePrice,
     };
   }, [transactions]);
 
@@ -227,27 +251,29 @@ export default function Payments() {
       <div className="max-w-3xl mx-auto space-y-6 pb-20">
         <h1 className="text-2xl font-bold">Paiements</h1>
 
-        {/* 🔹 Récapitulatif global */}
+        {/* 🔹 Résumé global */}
         <Card className="p-4">
           <h2 className="font-semibold mb-2">Résumé global</h2>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              {/* <p>🟤 Brioches vendables : {totals.vendable.brioche}</p> */}
-              <p>🟢 Payées : {totals.payee.brioche}</p>
-              <p>🔴 Non payées : {totals.nonPay.brioche}</p>
+              <p>🥐 Simba : {totals.remplace.brioche}</p>
+              <p>🟢 Payées : {totals.payee.brioche} ({totals.payee.brioche * 400} Ar)</p>
+              <p>🔴 Brioche tsy mbola voaray vola : {totals.nonPay.brioche} ({totals.nonPay.brioche * 400} Ar)</p>
+              <p>🟡 Ny Brioche rehetra : {totals.nonPay.brioche}</p>
             </div>
             <div>
-              {/* <p>🟤 Galettes vendables : {totals.vendable.galette}</p> */}
-              <p>🟢 Payées : {totals.payee.galette}</p>
-              <p>🔴 Non payées : {totals.nonPay.galette}</p>
+              <p>🫓 Remplacées : {totals.remplace.galette}</p>
+              <p>🟢 Payées : {totals.payee.galette} ({totals.payee.galette * 250} Ar)</p>
+              <p>🔴 Non payées : {totals.nonPay.galette} ({totals.nonPay.galette * 250} Ar)</p>
+              <p>🟡 Vendables : {totals.vendable.galette}</p>
             </div>
           </div>
           <p className="font-bold mt-2">
-            Montant non payé : {totals.montantNonPay.toLocaleString()} Ar
+            Montant non payé total : {totals.montantNonPay.toLocaleString()} Ar
           </p>
         </Card>
 
-        {/* 🔹 Filtres */}
+        {/* 🔹 Filtres + paiement */}
         <div className="space-y-4">
           <Label>Client</Label>
           <Select value={selectedClient} onValueChange={setSelectedClient}>
@@ -295,9 +321,9 @@ export default function Payments() {
           {transactions.map((tx) => {
             const nonPay = getNonPay(tx);
             const vendable =
-              tx.brioches_livrees +
-              tx.brioches_remplacees +
-              tx.reste_brioches;
+            (tx.brioches_livrees || 0) -
+              // (tx.reste_brioches || 0) -
+              (tx.brioches_remplacees || 0);
 
             return (
               <Card key={tx.id}>
@@ -311,11 +337,12 @@ export default function Payments() {
                   <p className="text-sm text-muted-foreground">
                     {new Date(tx.date).toLocaleString()}
                   </p>
+
                   {tx.type === "livraison" && (
                     <div className="grid grid-cols-3 gap-4 pt-2">
                       <div>
-                        <p>Brioches livrées</p>
-                        <p>{tx.brioches_livrees}</p>
+                        <p>🥐 Brioches livrées: {tx.brioches_livrees}</p>
+                        <p>♻️ Simba: {tx.brioches_remplacees}</p>
                         <p className="text-sm text-warning">
                           Non payées: {nonPay.brioche}
                         </p>
@@ -323,12 +350,13 @@ export default function Payments() {
                           Payées: {tx.brioches_payees}
                         </p>
                         <p className="text-sm text-gray-500">
-                          Vendables: {vendable}
+                          Brioche azo amidy: {vendable}
                         </p>
                       </div>
+
                       <div>
-                        <p>Galettes livrées</p>
-                        <p>{tx.galettes_livrees}</p>
+                        <p>🫓 Galettes livrées: {tx.galettes_livrees}</p>
+                        <p>♻️ Simba: {tx.galettes_remplacees}</p>
                         <p className="text-sm text-warning">
                           Non payées: {nonPay.galette}
                         </p>
@@ -336,27 +364,25 @@ export default function Payments() {
                           Payées: {tx.galettes_payees}
                         </p>
                         <p className="text-sm text-gray-500">
-                          Vendables:{" "}
-                          {tx.galettes_livrees +
-                            tx.galettes_remplacees +
-                            tx.reste_galettes}
+                          Galette azo amidy:{" "}
+                          {(tx.galettes_livrees || 0) -
+                          (tx.reste_galettes || 0) +
+                            (tx.galettes_remplacees || 0)}
                         </p>
                       </div>
+
                       <div>
-                        <p>Remplacées</p>
-                        <p>B: {tx.brioches_remplacees}</p>
-                        <p>G: {tx.galettes_remplacees}</p>
+                        <p>Restes</p>
                         <p>
-                          Restes: {tx.reste_brioches}/{tx.reste_galettes}
+                          🥐 {tx.reste_brioches} / 🫓 {tx.reste_galettes}
                         </p>
                       </div>
                     </div>
                   )}
+
                   {tx.type === "paiement" && (
                     <p className="text-green-600 font-bold">
-                      {tx.brioches_payees * 400 +
-                        tx.galettes_payees * 250}{" "}
-                      Ar payé
+                      {tx.brioches_payees * 400 + tx.galettes_payees * 250} Ar payé
                     </p>
                   )}
                 </CardContent>

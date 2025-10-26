@@ -231,7 +231,7 @@ export default function Clients() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="bg-red-50">
             <CardContent className="pt-4">
-              <p className="text-sm text-muted-foreground">Brioches non payées</p>
+              <p className="text-sm text-muted-foreground">Brioches mbola tsy voaray vola</p>
               <p className="text-lg font-bold">
                 {totals.totalBriochesNonPay} ({(totals.totalBriochesNonPay * PRIX_BRIOCHE).toLocaleString()} Ar)
               </p>
@@ -239,40 +239,40 @@ export default function Clients() {
           </Card>
           <Card className="bg-red-50">
             <CardContent className="pt-4">
-              <p className="text-sm text-muted-foreground">Galettes non payées</p>
+              <p className="text-sm text-muted-foreground">Galettes mbola tsy voaray vola</p>
               <p className="text-lg font-bold">
                 {totals.totalGalettesNonPay} ({(totals.totalGalettesNonPay * PRIX_GALETTE).toLocaleString()} Ar)
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-green-50">
+          {/* <Card className="bg-green-50">
             <CardContent className="pt-4">
               <p className="text-sm text-muted-foreground">Brioches vendables</p>
               <p className="text-lg font-bold">{totals.totalBriochesVendable}</p>
             </CardContent>
-          </Card>
-          <Card className="bg-green-50">
+          </Card> */}
+          {/* <Card className="bg-green-50">
             <CardContent className="pt-4">
               <p className="text-sm text-muted-foreground">Galettes vendables</p>
               <p className="text-lg font-bold">{totals.totalGalettesVendable}</p>
             </CardContent>
-          </Card>
+          </Card> */}
         </div>
 
         {/* === Liste des clients === */}
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Fiche Clients</h1>
+          <h1 className="text-2xl font-bold">Fisy Clients</h1>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button><Plus className="h-4 w-4 mr-2" />Nouveau client</Button>
+              <Button><Plus className="h-4 w-4 mr-2" />Client vaovao</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Ajouter un client</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Hampiditra client vaovao</DialogTitle></DialogHeader>
               <form onSubmit={handleAddClient} className="space-y-3">
-                <div><Label>Nom</Label><Input value={newClient.nom} onChange={(e) => setNewClient({ ...newClient, nom: e.target.value })} required /></div>
-                <div><Label>Contact</Label><Input type="tel" value={newClient.contact} onChange={(e) => setNewClient({ ...newClient, contact: e.target.value })} /></div>
-                <div><Label>Adresse</Label><Input value={newClient.adresse} onChange={(e) => setNewClient({ ...newClient, adresse: e.target.value })} /></div>
-                <Button type="submit" className="w-full" disabled={loading}>{loading ? "Ajout..." : "Ajouter"}</Button>
+                <div><Label>Anarana</Label><Input value={newClient.nom} onChange={(e) => setNewClient({ ...newClient, nom: e.target.value })} required /></div>
+                <div><Label>Finday</Label><Input type="tel" value={newClient.contact} onChange={(e) => setNewClient({ ...newClient, contact: e.target.value })} /></div>
+                <div><Label>Adresy</Label><Input value={newClient.adresse} onChange={(e) => setNewClient({ ...newClient, adresse: e.target.value })} /></div>
+                <Button type="submit" className="w-full" disabled={loading}>{loading ? "Manoratra..." : "OK"}</Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -303,19 +303,19 @@ export default function Clients() {
 
             <CardContent className="space-y-2">
               <div className="grid grid-cols-2 gap-4">
-                <p>🥐 Brioches non payées : {client.nonPayBrioches} ({(client.nonPayBrioches * PRIX_BRIOCHE).toLocaleString()} Ar)</p>
-                <p>🫓 Galettes non payées : {client.nonPayGalettes} ({(client.nonPayGalettes * PRIX_GALETTE).toLocaleString()} Ar)</p>
+                <p>🥐 Brioches mbola tsy azo vola : {client.nonPayBrioches} ({(client.nonPayBrioches * PRIX_BRIOCHE).toLocaleString()} Ar)</p>
+                <p>🫓 Galettes mbola tsy azo vola : {client.nonPayGalettes} ({(client.nonPayGalettes * PRIX_GALETTE).toLocaleString()} Ar)</p>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t pt-2">
-                <p>Brioches vendables : {client.vendableBrioches}</p>
-                <p>Galettes vendables : {client.vendableGalettes}</p>
+                <p>Brioches mbola any amin'ny client : {client.vendableBrioches}</p>
+                <p>Galettes mbola any amin'ny client : {client.vendableGalettes}</p>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t pt-2">
-                <p>Brioches remplacées : {client.briochesRemplacees}</p>
-                <p>Galettes remplacées : {client.galettesRemplacees}</p>
+                <p>Brioches niverina : {client.briochesRemplacees}</p>
+                <p>Galettes niverina : {client.galettesRemplacees}</p>
               </div>
               <div className="pt-2 border-t">
-                <p className="text-sm text-muted-foreground">Total non payé</p>
+                <p className="text-sm text-muted-foreground">Fitambaran'ny vola mbola tsy azo</p>
                 <p className="text-2xl font-bold text-primary">{client.totalMonetaire.toLocaleString()} Ar</p>
               </div>
             </CardContent>
@@ -327,12 +327,12 @@ export default function Clients() {
       {editClient && (
         <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Modifier le client</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Hanova ny client</DialogTitle></DialogHeader>
             <form onSubmit={handleEditClient} className="space-y-3">
-              <div><Label>Nom</Label><Input value={editClient.nom} onChange={(e) => setEditClient({ ...editClient, nom: e.target.value })} required /></div>
-              <div><Label>Contact</Label><Input type="tel" value={editClient.contact || ""} onChange={(e) => setEditClient({ ...editClient, contact: e.target.value })} /></div>
-              <div><Label>Adresse</Label><Input value={editClient.adresse || ""} onChange={(e) => setEditClient({ ...editClient, adresse: e.target.value })} /></div>
-              <Button type="submit" className="w-full">Enregistrer</Button>
+              <div><Label>Anarana</Label><Input value={editClient.nom} onChange={(e) => setEditClient({ ...editClient, nom: e.target.value })} required /></div>
+              <div><Label>Finday</Label><Input type="tel" value={editClient.contact || ""} onChange={(e) => setEditClient({ ...editClient, contact: e.target.value })} /></div>
+              <div><Label>Adresy</Label><Input value={editClient.adresse || ""} onChange={(e) => setEditClient({ ...editClient, adresse: e.target.value })} /></div>
+              <Button type="submit" className="w-full">OK</Button>
             </form>
           </DialogContent>
         </Dialog>

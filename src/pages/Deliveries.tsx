@@ -92,44 +92,87 @@ export default function DeliveriesPage() {
     setLivraisons(transformed);
   };
 
-  const handleAddDelivery = async () => {
-    if (!selectedClient) {
-      toast({ variant: "destructive", title: "Erreur", description: "Sélectionnez un client" });
-      return;
+const handleAddDelivery = async () => {
+  if (!selectedClient) {
+    toast({ variant: "destructive", title: "Erreur", description: "Sélectionnez un client" });
+    return;
+  }
+
+  setLoading(true);
+  try {
+    // Récupérer la dernière livraison du client
+    const { data: lastDeliveries, error: lastError } = await supabase
+      .from("transactions")
+      .select("*")
+      .eq("client_id", selectedClient)
+      .eq("type", "livraison")
+      .order("date", { ascending: false })
+      .limit(1);
+
+    if (lastError) throw lastError;
+
+    const last = lastDeliveries?.[0];
+
+    // Si une livraison précédente existe, mettre à jour ses restes et remplacements
+    if (last) {
+      const updatedResteBrioches = (last.reste_brioches || 0) + resteBrioches + remplaceBrioches;
+      const updatedResteGalettes = (last.reste_galettes || 0) + resteGalettes + remplaceGalettes;
+      const updatedBriochesRemplacees = (last.brioches_remplacees || 0) + remplaceBrioches;
+      const updatedGalettesRemplacees = (last.galettes_remplacees || 0) + remplaceGalettes;
+
+      const { error: updateError } = await supabase
+        .from("transactions")
+        .update({
+          reste_brioches: updatedResteBrioches,
+          reste_galettes: updatedResteGalettes,
+          brioches_remplacees: updatedBriochesRemplacees,
+          galettes_remplacees: updatedGalettesRemplacees,
+        })
+        .eq("id", last.id);
+
+      if (updateError) throw updateError;
     }
 
-    setLoading(true);
-    try {
-      const { error } = await supabase.from("transactions").insert({
-        client_id: selectedClient,
-        brioches_livrees: brioches,
-        galettes_livrees: galettes,
-        brioches_remplacees: remplaceBrioches,
-        galettes_remplacees: remplaceGalettes,
-        reste_brioches: resteBrioches,
-        reste_galettes: resteGalettes,
-        brioches_payees: 0,
-        galettes_payees: 0,
-        type: "livraison",
-        date: new Date().toISOString(),
-      });
+    // Ajouter la nouvelle livraison sans restes ni remplacés
+    const { error: insertError } = await supabase.from("transactions").insert({
+      client_id: selectedClient,
+      brioches_livrees: brioches,
+      galettes_livrees: galettes,
+      brioches_remplacees: 0,
+      galettes_remplacees: 0,
+      reste_brioches: 0,
+      reste_galettes: 0,
+      brioches_payees: 0,
+      galettes_payees: 0,
+      type: "livraison",
+      date: new Date().toISOString(),
+    });
 
-      if (error) throw error;
+    if (insertError) throw insertError;
 
-      toast({ title: "Livraison enregistrée" });
-      setBrioches(0);
-      setGalettes(0);
-      setResteBrioches(0);
-      setResteGalettes(0);
-      setRemplaceBrioches(0);
-      setRemplaceGalettes(0);
-      fetchDeliveries();
-    } catch (err) {
-      toast({ variant: "destructive", title: "Erreur", description: err instanceof Error ? err.message : "Erreur" });
-    } finally {
-      setLoading(false);
-    }
-  };
+    toast({ title: "Livraison enregistrée et précédente mise à jour" });
+
+    // Reset formulaire
+    setBrioches(0);
+    setGalettes(0);
+    setResteBrioches(0);
+    setResteGalettes(0);
+    setRemplaceBrioches(0);
+    setRemplaceGalettes(0);
+
+    fetchDeliveries();
+  } catch (err) {
+    toast({
+      variant: "destructive",
+      title: "Erreur",
+      description: err instanceof Error ? err.message : "Erreur inconnue",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
+
+
 
   return (
     <Layout userRole="livreur">
